@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FG Patrimoine">
+<title>Feel Good - Immo &amp; Patrimoine</title>
+<meta name="description" content="Simulateur pédagogique : impôt sur le revenu, revenus fonciers, LMNP et LMP, IFI, taxes foncières et budget mensuel du foyer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2213%22 fill=%22%230f2a4a%22/%3E%3Cpath d=%22M13 31L32 15L51 31%22 fill=%22none%22 stroke=%22%23c9a227%22 stroke-width=%224.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2219%22 y=%2238%22 width=%226.5%22 height=%2212%22 rx=%221.2%22 fill=%22%23fff%22/%3E%3Crect x=%2228.75%22 y=%2232%22 width=%226.5%22 height=%2218%22 rx=%221.2%22 fill=%22%23fff%22/%3E%3Crect x=%2238.5%22 y=%2226%22 width=%226.5%22 height=%2224%22 rx=%221.2%22 fill=%22%23e9d58f%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#results">Aller aux résultats</a>
+<header class="topbar">
+  <div class="brand">
+    <a class="logo-lien" href="#" aria-label="Feel Good - Immo & Patrimoine, retour en haut" onclick="window.scrollTo(0,0);return false;">
+    <svg class="logo" viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Feel Good - Immo & Patrimoine"><rect width="64" height="64" rx="13" fill="#0f2a4a"/><path d="M13 31L32 15L51 31" fill="none" stroke="#c9a227" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="19" y="38" width="6.5" height="12" rx="1.2" fill="#fff"/><rect x="28.75" y="32" width="6.5" height="18" rx="1.2" fill="#fff"/><rect x="38.5" y="26" width="6.5" height="24" rx="1.2" fill="#e9d58f"/></svg>
+    </a>
+    <div class="brand-txt">
+      <h1>Feel Good<span>Immo &amp; Patrimoine</span></h1>
+      <p><strong>Votre patrimoine, en clair.</strong><span class="brand-detail"> Impôts, immobilier, budget et transmission · revenus 2025, barème 2026.</span></p>
+    </div>
+  </div>
+  <div class="entete" aria-hidden="true">
+    <span class="k-reste"><small>Reste après budget</small><strong id="ent-reste"></strong></span>
+    <span class="k-ir"><small>Impôts et prélèvements</small><strong id="ent-impots"></strong></span>
+    <span class="k-ps"><small>Tranche marginale</small><strong id="ent-tmi"></strong></span>
+  </div>
+  <div class="actions">
+    <label class="sr" for="preset">Préréglage</label>
+    <select id="preset"></select>
+    <button type="button" class="btn" data-act="preset">Charger</button>
+    <button type="button" class="btn ghost" data-act="export-json" title="Votre saisie est enregistrée automatiquement ; Exporter en crée une copie à conserver ou à transférer.">Exporter</button>
+    <button type="button" class="btn ghost" data-act="import">Importer</button>
+    <button type="button" class="btn ghost" data-act="export-csv">CSV</button>
+    <button type="button" class="btn ghost" data-act="share">Lien</button>
+    <button type="button" class="btn ghost" data-act="print">Imprimer</button>
+    <button type="button" class="btn ghost" data-act="pdf">PDF</button>
+    <button type="button" class="btn veille" id="veille-btn" data-act="annexes" data-cible="veille" hidden></button>
+    <button type="button" class="btn ghost" id="toggle-panel" data-act="toggle-panel" aria-pressed="false">Masquer la saisie</button>
+    <input type="file" id="file-import" accept="application/json,.json" hidden>
+  </div>
+  <div class="statut">
+    <input type="text" id="lien-partage" readonly hidden aria-label="Lien de partage">
+    <p id="statut-msg" role="status" aria-live="polite"></p>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="panel" aria-label="Saisie de la situation du foyer">
+    <h2>Votre situation</h2>
+    <div id="profils" class="profils" role="group" aria-label="Profils">
+      <div class="pf-tete"><span class="pf-ico" aria-hidden="true">👤</span><div><strong>Profil</strong><small>Un profil par foyer ou par scénario</small></div></div>
+      <div class="pf-sel"><label for="profil-select">Profil actif</label><select id="profil-select"></select></div>
+      <div class="pf-nom"><label for="profil-nom">Nom du profil</label><input id="profil-nom" type="text" maxlength="60" autocomplete="off" placeholder="Nom du profil"></div>
+      <div class="pf-btn">
+        <button type="button" class="btn small" data-act="profil-nouveau">＋ Nouveau</button>
+        <button type="button" class="btn small ghost" data-act="profil-dupliquer">Dupliquer</button>
+        <button type="button" class="btn small ghost danger" data-act="profil-supprimer">Supprimer</button>
+      </div>
+    </div>
+    <div id="panel-body"></div>
+  </aside>
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="panel" aria-label="Redimensionner la saisie et les résultats" aria-valuemin="260" aria-valuemax="900" aria-valuenow="416" tabindex="0" title="Glissez pour redimensionner, double-clic pour rétablir"><span></span></div>
+
+  <main id="results" tabindex="-1">
+    <div id="print-entete" class="print-only"></div>
+    <div id="verdict-live" class="sr" aria-live="polite"></div>
+    <div id="tabs" role="tablist" aria-label="Résultats"></div>
+    <section id="tab-synthese" role="tabpanel" aria-labelledby="t-synthese"></section>
+    <section id="tab-budget" role="tabpanel" aria-labelledby="t-budget" hidden></section>
+    <section id="tab-impots" role="tabpanel" aria-labelledby="t-impots" hidden></section>
+    <section id="tab-immobilier" role="tabpanel" aria-labelledby="t-immobilier" hidden></section>
+    <section id="tab-banque" role="tabpanel" aria-labelledby="t-banque" hidden></section>
+    <section id="tab-patrimoine" role="tabpanel" aria-labelledby="t-patrimoine" hidden></section>
+    <details id="annexes" class="annexes">
+      <summary>Annexes : détail des calculs, méthode, sources et lexique</summary>
+      <details class="acc" id="annexe-detail"><summary>Détail des calculs</summary><div id="tab-detail" class="acc-body"></div></details>
+      <details class="acc" id="annexe-veille"><summary>Veille fiscale : actualités officielles de la semaine</summary><div id="tab-veille" class="acc-body"></div></details>
+      <details class="acc" id="annexe-methode"><summary>Méthode, sources et lexique des sigles</summary><div id="tab-methode" class="acc-body"></div></details>
+    </details>
+  </main>
+</div>
+
+<footer class="foot">
+  <div class="vigilance" role="note"><strong>À savoir : Feel Good - Immo &amp; Patrimoine est un outil pédagogique.</strong><ul>
+    <li>L’application ne donne pas de conseil en investissement personnalisé.</li>
+    <li>Aucune promesse de rendement ni de défiscalisation : les résultats sont des estimations établies sur vos saisies et les règles fiscales en vigueur.</li>
+    <li>Elle ne remplace pas un expert-comptable, un notaire, un conseiller en gestion de patrimoine ni l’administration fiscale.</li></ul></div>
+  <p class="foot-save">💾 Votre saisie est enregistrée automatiquement sur cet ordinateur, rien n’est envoyé sur internet. Le bouton « Exporter » en garde une copie à conserver ou à transférer.</p>
+  <p>Ce simulateur est pédagogique. Il ne remplace pas une étude notariale ou comptable ni l’avis de l’administration fiscale. Les résultats sont des estimations établies sur les paramètres affichés dans la <button type="button" class="linkbtn" data-act="annexes">méthode et les sources</button>.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
