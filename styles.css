@@ -1080,104 +1080,22 @@ body.apercu-rapport #rapport { display: block; max-width: 186mm; margin: 0 auto;
 .bcard.mini { padding: .6rem .7rem; }
 .note.warn { border-left: 3px solid var(--k-bud); padding-left: .6rem; }
 
-/* ==========================================================================
-   Charte Feel Good - Immo & Patrimoine (décembre 2026) : remplace la charte Sacha.
-   Ambition, sérieux, fiabilité : marine #0f2a4a + or #c9a227, mode clair, fond blanc cassé,
-   titres Source Serif 4, texte Inter, angles sobres, codes couleur des pôles conservés mais posés.
-   ========================================================================== */
-:root {
-  --marine: #0f2a4a; --marine-2: #17375f; --marine-t: #e8edf4;
-  --or: #c9a227; --or-d: #9c7a12; --or-t: #f7f0d9;
-  --sacha: #1f4e8c; --sacha-d: #163d70; --sacha-t: #eaf0f8; --sun: #c9a227;
-  --immo: #1f7a5a; --immo-d: #17634a; --immo-t: #e4f1ec;
-  --nuit: #0f2a4a; --nuit-2: #17375f;
-  --aurore: linear-gradient(90deg, #c9a227, #c9a227);
-  --paper: #f7f6f2; --paper-2: #fbfaf7; --card: #ffffff; --line: #e2e0d8; --line-2: #eeece6;
-  --ink: #14213a; --ink-2: #3a4459; --ink-3: #66708a;
-  --green: #1f7a5a; --green-soft: #e4f1ec;
-  --k-res: #1f7a5a; --k-ir: #2f5d9e; --k-ps: #5b4b9a; --k-ifi: #8a3b5c;
-  --k-immo: #1f7a5a; --k-bud: #b7791f; --k-reste: #1f7a5a; --k-ink: #0f2a4a;
-  --k-bank: #2f6f9e; --k-epa: #4a5fa8; --k-or: #b08a1c; --k-art: #a65a3a; --k-pat: #5b4b9a;
-  --red: #a8322d;
-  --f-title: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-  --f-text: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --f-brand: 'Source Serif 4', Georgia, serif;
-  --shadow: 0 1px 2px rgba(15, 42, 74, 0.05), 0 4px 14px rgba(15, 42, 74, 0.05);
-}
-body { background: var(--paper); color: var(--ink); }
-h1, h2, h3, h4 { font-family: var(--f-title); letter-spacing: -0.005em; }
-h3 { font-weight: 600; }
-.entete strong { font-family: var(--f-text); font-weight: 700; }
-::selection { background: rgba(201, 162, 39, 0.28); }
-:focus-visible { outline-color: var(--or); }
-a { color: var(--sacha); }
-.topbar { background: var(--marine); box-shadow: 0 2px 10px rgba(15, 42, 74, 0.18); }
-.topbar::after { height: 3px; opacity: 1; background: var(--or); }
-.topbar .btn { border-radius: 6px; }
-.topbar .btn:hover { background: var(--marine-t); }
-.btn.veille, .topbar .btn.veille { background: var(--or); color: #fff; }
-.topbar .btn.veille:hover, .topbar .btn.veille:focus-visible { background: var(--or-d); }
-.brand h1 { font-family: var(--f-brand); font-weight: 700; letter-spacing: -0.01em; font-size: 1.55rem; line-height: 1.05; color: #fff; }
-.brand h1 span { display: inline; font-family: var(--f-text); font-weight: 500; font-size: .62em; letter-spacing: .08em; text-transform: uppercase; margin-left: .7em; background: none; -webkit-text-fill-color: var(--or); color: var(--or); }
-.brand p strong { font-family: var(--f-text); font-weight: 600; font-size: .95em; color: #fff; }
-.brand p, .entete small, .statut p { color: rgba(232, 237, 244, 0.78); }
-.logo { filter: none; border-radius: 10px; box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.55); transition: transform .3s ease; }
-.logo-lien:hover .logo { transform: translateY(-1px); }
-.logo-lien:focus-visible { outline: 2px solid var(--or); outline-offset: 3px; }
-.lg-bulle, .lg-maison path { animation: none; }
-@media (min-width: 900px) and (min-height: 560px) { .topbar .brand h1 { font-size: 1.4rem; } }
-.btn { border-radius: 6px; }
-.btn.primary, .btn.accent { background: var(--marine); border-color: var(--marine); color: #fff; }
-.btn.primary:hover, .btn.accent:hover { background: var(--marine-2); }
-.blk, .bcard, .kpi { border-radius: 10px; }
-.blk { box-shadow: var(--shadow); border-color: var(--line); }
-.blk > h3, .blk h3:first-child { color: var(--marine); }
-.vigilance { background: var(--or-t); border-color: color-mix(in srgb, var(--or) 35%, white); border-radius: 8px; }
-.vigilance-c { border-left-color: var(--or); }
-.tr-alerte { border-left-color: var(--or); background: var(--or-t); }
-@media print {
-  .print-only { border-bottom-color: var(--or); }
-  #print-entete h1 { font-family: var(--f-brand); font-weight: 700; color: var(--marine); }
-  #print-entete h1 span { color: var(--or-d); font-family: var(--f-text); font-weight: 500; font-size: .6em; letter-spacing: .08em; text-transform: uppercase; margin-left: .6em; }
-}
-/* onglets sobres : texte marine, filet or sous l'onglet actif, sans pictogrammes */
-[role="tablist"] { gap: 0 !important; border-bottom: 1px solid var(--line); background: transparent !important; padding: 0 !important; }
-[role="tablist"] [role="tab"] { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ink-3) !important; font: 600 .95rem/1.2 var(--f-text) !important; padding: .7rem .95rem .6rem !important; border-bottom: 3px solid transparent !important; margin-bottom: -1px; }
-[role="tablist"] [role="tab"]:hover { color: var(--marine) !important; }
-[role="tablist"] [role="tab"][aria-selected="true"] { color: var(--marine) !important; border-bottom-color: var(--or) !important; }
-[role="tab"] .ti { display: none; }
-.chip { border-radius: 6px; }
-details > summary { font-family: var(--f-title); }
-/* Rapport PDF, charte marine et or */
-.rp-h { background: var(--marine); color: #fff; padding: 9pt 12pt; border-radius: 4pt; border-bottom: 3pt solid var(--or); border-image: none; }
-.rp-h svg { box-shadow: 0 0 0 1px rgba(201, 162, 39, .6); border-radius: 6pt; }
-.rp-marque { color: #fff; font: 700 15pt/1 var(--f-brand); letter-spacing: -.01em; }
-.rp-marque span { color: var(--or); font: 600 7.5pt/1 var(--f-text); letter-spacing: .1em; text-transform: uppercase; margin-left: 7pt; }
-.rp-date { color: rgba(255, 255, 255, .8); }
-.rp-titre h1 { font-family: var(--f-title); font-weight: 700; color: var(--marine); }
-.rp-s h2 { font-family: var(--f-title); font-weight: 700; color: var(--marine); border-bottom: 1.5px solid var(--or); }
-.rp-kpi { border-radius: 4pt; background: #fff; border-top-width: 2.5pt; }
-.rp-kpi strong { font-family: var(--f-title); color: var(--marine); }
-.rp-bar { border-radius: 2pt; }
-.rp-t tr.tot td { background: var(--marine-t); border-top-color: var(--marine); color: var(--marine); }
+/* Rapport PDF : « L'essentiel » et bilan final (projections, possibilités, vigilances), couleurs de la charte Sacha */
+.rp-ess { background: var(--paper-2); border: 1px solid var(--line); border-left: 3pt solid var(--sacha); border-radius: 8pt; padding: 8pt 11pt 9pt; }
+.rp-ess h2 { border-bottom: 0; margin-bottom: 4pt; }
 .rp-ess ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3pt; font-size: 10pt; }
 .rp-ess li { padding-left: 11pt; position: relative; }
-.rp-ess li::before { content: ''; position: absolute; left: 0; top: .5em; width: 5pt; height: 5pt; background: var(--or); border-radius: 1pt; }
-.rp-ess b { color: var(--marine); }
-.rp-ess { background: var(--paper-2); border: 1px solid var(--line); border-left: 3pt solid var(--marine); border-radius: 4pt; padding: 8pt 11pt 9pt; }
-.rp-ess h2 { border-bottom: 0; margin-bottom: 4pt; }
+.rp-ess li::before { content: ''; position: absolute; left: 0; top: .5em; width: 5pt; height: 5pt; background: var(--immo); border-radius: 50%; }
+.rp-ess b { color: var(--nuit); }
 .rp-bilan { break-before: page; break-inside: auto; }
-.rp-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9pt; }
-.rp-col { border: 1px solid var(--line); border-top: 3pt solid var(--c, var(--marine)); border-radius: 4pt; padding: 7pt 9pt; break-inside: avoid; }
-.rp-col h3 { font: 700 10pt/1.2 var(--f-title); color: var(--c, var(--marine)); margin: 0 0 5pt; }
-.rp-col ul { margin: 0; padding-left: 11pt; display: grid; gap: 4pt; font-size: 8.8pt; }
-.rp-col b { color: var(--ink); }
-.c-proj { --c: var(--marine); } .c-poss { --c: var(--k-immo); } .c-vig { --c: var(--or-d); }
-.rp-vig { background: var(--or-t); border-radius: 4pt; }
-.rp-vig h2 { border-bottom: 0; }
-.rp-cols { grid-template-columns: 1fr; gap: 7pt; }
-.rp-col ul { display: block; columns: 2; column-gap: 16pt; }
+.rp-cols { display: grid; grid-template-columns: 1fr; gap: 7pt; }
+.rp-col { border: 1px solid var(--line); border-top: 3pt solid var(--c, var(--sacha)); border-radius: 8pt; padding: 7pt 9pt; break-inside: avoid; }
+.rp-col h3 { font: 600 10.5pt/1.2 var(--f-title); color: var(--c, var(--nuit)); margin: 0 0 5pt; }
+.rp-col ul { margin: 0; padding-left: 11pt; font-size: 8.8pt; }
 .rp-col li { break-inside: avoid; margin-bottom: 4pt; }
+.rp-col b { color: var(--ink); }
+.c-proj { --c: var(--sacha); } .c-poss { --c: var(--immo-d); } .c-vig { --c: #c2410c; }
+
 /* Téléphone : en-tête compact, actions sur une ligne qui défile, saisie repliable */
 @media (max-width: 640px) {
   .topbar { padding: .6rem .75rem .5rem; gap: .45rem; }
