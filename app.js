@@ -2989,6 +2989,7 @@ if (typeof document !== 'undefined') (function () {
     else if (act === 'annexes') { const a = document.getElementById('annexes'); a.open = true; const t = document.getElementById('annexe-' + (b.dataset.cible || 'methode')); if (t) t.open = true; a.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'goto') { const d = document.getElementById('sec-' + b.dataset.sec); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     else if (act === 'fold-all' || act === 'open-all') { $$('#panel details.sec').forEach(d => { d.open = act === 'open-all'; }); }
+    else if (act === 'aide') { ouvrirTuto(0); }
     else if (act === 'toggle-panel') { const solo = $('.layout').classList.toggle('solo'); b.setAttribute('aria-pressed', solo); b.textContent = solo ? 'Afficher la saisie' : 'Masquer la saisie'; setTimeout(drawCharts, 60); }
     else if (act === 'add-bien') { const nb = nouveauBien('meuble_ld', { nom: 'Bien ' + (S.biens.length + 1), credit: false, creditMode: 'calcul' }); ui.openBiens[nb.id] = true; ajouter(S.biens, nb); renderList('biens'); schedule(); }
     else if (act === 'add-rs') { const nb = nouveauBien('rs', { nom: 'Résidence secondaire', credit: false, creditMode: 'calcul' }); ui.openBiens[nb.id] = true; ajouter(S.biens, nb); renderList('biens'); schedule(); }
@@ -3273,7 +3274,7 @@ if (typeof document !== 'undefined') (function () {
     if (!raw) return null;
     if (Array.isArray(raw.profils)) {
       const liste = raw.profils.filter(q => q && q.S && q.id);
-      return liste.length ? { v: 2, actif: raw.actif, profils: liste, parametres: raw.parametres || {}, openfisca: raw.openfisca || null, ofIgnores: raw.ofIgnores || {} } : null;
+      return liste.length ? { v: 2, actif: raw.actif, profils: liste, parametres: raw.parametres || {}, openfisca: raw.openfisca || null, ofIgnores: raw.ofIgnores || {}, tutoVu: !!raw.tutoVu } : null;
     }
     if (raw.S) return { v: 2, actif: 'p1', profils: [{ id: 'p1', nom: 'Mon foyer', date: raw.date, S: raw.S, modes: raw.modes || {} }] };
     return null;
@@ -4722,6 +4723,132 @@ if (typeof document !== 'undefined') (function () {
   }
 
   /* ---------- Initialisation ---------- */
+
+  // ── Visite guidée (aide) ────────────────────────────────────────────────
+  // S'ouvre seule à la première utilisation (store.tutoVu, enregistré avec les profils), puis via le bouton « ? Aide ».
+  // Accessible : fenêtre modale (role="dialog"), focus gardé dans la carte, Échap pour fermer, flèches ← → pour naviguer,
+  // étapes annoncées aux lecteurs d'écran ; animations coupées si « réduire les animations » est demandé.
+  const TUTO = [
+    { ico: '👋', t: 'Bienvenue dans Feel Good - Immo & Patrimoine', x: 'Impôts, budget, immobilier, banque, patrimoine et transmission : saisissez votre situation, l’application calcule tout et vous montre ce que changerait un projet. Visite guidée en une minute.' },
+    { cible: '#profils', ico: '👤', t: 'Vos profils', x: 'Un profil par foyer ou par scénario (« si j’achète », « si je vends »). « Dupliquer » crée une copie pour tester une idée sans toucher à l’original.' },
+    { cible: '#panel-body', ico: '✏️', t: 'Votre situation', x: 'Remplissez les rubriques dans l’ordre qui vous arrange : foyer, revenus, biens, banque, budget, transmission. Chaque carte s’ouvre avec « Modifier ». Les montants se saisissent par an ou par mois. Rien n’est obligatoire : commencez par ce que vous savez.' },
+    { cible: '.entete', ico: '📌', t: 'Les chiffres clés', x: 'Ce qu’il vous reste après le budget, vos impôts et prélèvements, votre tranche marginale. Ils se mettent à jour à chaque saisie.' },
+    { cible: '#tabs', ico: '📊', t: 'Les résultats', x: 'Six onglets : Synthèse, Immobilier, Banque, Budget, Impôts, Patrimoine. Dans Immobilier : les pistes et le simulateur d’achat ; dans Patrimoine : la projection sur 10 ans et la transmission.' },
+    { cible: '#preset', avec: '[data-act="preset"]', ico: '🧪', t: 'Essayer avec un exemple', x: 'Choisissez un profil fictif puis « Charger » pour découvrir l’application sans saisir vos chiffres. Il remplace le profil affiché : créez d’abord un nouveau profil pour garder le vôtre.' },
+    { cible: '[data-act="pdf"]', ico: '📄', t: 'Votre rapport PDF', x: '« PDF » crée un rapport A4 : l’essentiel en quelques phrases, le détail, puis un bilan projections, possibilités et vigilances.' },
+    { cible: '[data-act="export-json"]', ico: '💾', t: 'Vos données restent chez vous', x: 'Tout est enregistré automatiquement sur cet appareil, rien n’est envoyé sur internet. « Exporter » crée un fichier de sauvegarde ; « Importer » le reprend sur un autre appareil (Mac, PC, téléphone).' },
+    { cible: '#toggle-panel', ico: '↔️', t: 'Plus de place pour les résultats', x: '« Masquer la saisie » agrandit les résultats ; un second clic la fait revenir. Sur ordinateur, vous pouvez aussi faire glisser la séparation.' },
+    { cible: '#aide-btn', ico: '🤝', t: 'Besoin d’aide ?', x: 'Le bouton « ? Aide » relance cette visite à tout moment. Bon à savoir : l’application est pédagogique, elle ne donne pas de conseil personnalisé, ne promet ni rendement ni défiscalisation et ne remplace pas un expert-comptable.' }
+  ];
+  let tuto = null;
+  const tutoCalme = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tutoVisible(el) { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function tutoCible(i) {
+    const e = TUTO[i]; if (!e.cible) return null;
+    let el = document.querySelector(e.cible);
+    return tutoVisible(el) ? el : null;
+  }
+  function ouvrirTuto(i) {
+    if (tuto) { allerTuto(i || 0); return; }
+    const o = document.createElement('div');
+    o.className = 'tuto' + (tutoCalme() ? ' calme' : '');
+    o.innerHTML = `<div class="tuto-trou" aria-hidden="true"></div>
+      <div class="tuto-carte" role="dialog" aria-modal="true" aria-labelledby="tuto-titre" aria-describedby="tuto-texte">
+        <div class="tuto-barre" aria-hidden="true"><span></span></div>
+        <div class="tuto-haut"><span class="tuto-etape" id="tuto-etape"></span><button type="button" class="tuto-x" data-tuto="fermer" aria-label="Fermer la visite guidée">✕</button></div>
+        <div class="tuto-corps"><span class="tuto-ico" aria-hidden="true"></span><h2 id="tuto-titre" tabindex="-1"></h2><p id="tuto-texte"></p></div>
+        <div class="tuto-points" role="group" aria-label="Étapes"></div>
+        <div class="tuto-bas"><button type="button" class="tuto-passer" data-tuto="fermer">Passer la visite</button><span class="tuto-nav"><button type="button" class="btn ghost" data-tuto="prec">Précédent</button><button type="button" class="btn" data-tuto="suiv">Suivant</button></span></div>
+      </div>`;
+    document.body.appendChild(o);
+    tuto = { o, i: 0, retour: document.activeElement, carte: o.querySelector('.tuto-carte'), trou: o.querySelector('.tuto-trou') };
+    document.body.classList.add('tuto-ouvert');
+    o.addEventListener('click', e => {
+      const b = e.target.closest('[data-tuto]'); if (!b) return;
+      const a = b.dataset.tuto;
+      if (a === 'fermer') fermerTuto();
+      else if (a === 'prec') allerTuto(tuto.i - 1);
+      else if (a === 'suiv') { if (tuto.i >= TUTO.length - 1) fermerTuto(); else allerTuto(tuto.i + 1); }
+      else if (a === 'point') allerTuto(Number(b.dataset.n));
+    });
+    o.addEventListener('keydown', tutoClavier);
+    tuto.place = () => placerTuto();
+    window.addEventListener('resize', tuto.place);
+    window.addEventListener('scroll', tuto.place, true);
+    allerTuto(i || 0);
+    requestAnimationFrame(() => o.classList.add('visible'));
+  }
+  function allerTuto(i) {
+    if (!tuto) return;
+    i = Math.max(0, Math.min(TUTO.length - 1, i)); tuto.i = i;
+    const e = TUTO[i], c = tuto.carte, n = TUTO.length;
+    c.querySelector('#tuto-etape').textContent = 'Étape ' + (i + 1) + ' sur ' + n;
+    c.querySelector('.tuto-ico').textContent = e.ico;
+    c.querySelector('#tuto-titre').textContent = e.t;
+    c.querySelector('#tuto-texte').textContent = e.x;
+    c.querySelector('.tuto-barre span').style.width = Math.round((i + 1) / n * 100) + '%';
+    c.querySelector('.tuto-points').innerHTML = TUTO.map((t, k) => `<button type="button" data-tuto="point" data-n="${k}" aria-label="Étape ${k + 1} : ${t.t.replace(/"/g, '&quot;')}"${k === i ? ' aria-current="step"' : ''}></button>`).join('');
+    const prec = c.querySelector('[data-tuto="prec"]'), suiv = c.querySelector('[data-tuto="suiv"]');
+    prec.hidden = i === 0;
+    suiv.textContent = i === n - 1 ? 'C’est parti' : (i === 0 ? 'Commencer la visite' : 'Suivant');
+    c.querySelector('.tuto-passer').hidden = i === n - 1;
+    c.classList.remove('entre'); void c.offsetWidth; c.classList.add('entre');
+    const el = tutoCible(i);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.top > window.innerHeight - 80) el.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center', behavior: tutoCalme() ? 'auto' : 'smooth' });
+    }
+    placerTuto();
+    setTimeout(placerTuto, tutoCalme() ? 0 : 380);
+    c.querySelector('#tuto-titre').focus({ preventScroll: true });
+  }
+  function placerTuto() {
+    if (!tuto) return;
+    const el = tutoCible(tuto.i), c = tuto.carte, t = tuto.trou, W = window.innerWidth, H = window.innerHeight, m = 12;
+    c.style.left = c.style.top = c.style.bottom = '';
+    if (!el) { tuto.o.classList.add('centre'); t.style.cssText = ''; return; }
+    tuto.o.classList.remove('centre');
+    let r = el.getBoundingClientRect(); const pad = 6;
+    const e2 = TUTO[tuto.i].avec && document.querySelector(TUTO[tuto.i].avec);   // zone élargie à un 2e élément (ex. « Charger »)
+    if (tutoVisible(e2)) { const q = e2.getBoundingClientRect(); const L = Math.min(r.left, q.left), T = Math.min(r.top, q.top), R = Math.max(r.right, q.right), B = Math.max(r.bottom, q.bottom); r = { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T }; }
+    const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(W - 8, r.right + pad) - x, h = Math.min(H - 8, r.bottom + pad) - y;
+    t.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    const cw = c.offsetWidth, ch = c.offsetHeight;
+    if (W < 640) {   // téléphone : carte en bas, ou en haut si la zone éclairée est en bas
+      if (y + h / 2 > H / 2) { c.style.top = m + 'px'; } else { c.style.bottom = m + 'px'; }
+      return;
+    }
+    let top = y + h + m;
+    if (top + ch > H - m) top = y - ch - m;                     // au-dessus si pas de place en dessous
+    if (top < m) top = Math.min(H - ch - m, Math.max(m, y + 24)); // sinon à côté, sur la zone
+    let left = r.left + r.width / 2 - cw / 2;
+    if (h > H * 0.5 && x + w + m + cw < W) left = x + w + m;     // grande zone (saisie) : carte à droite
+    left = Math.max(m, Math.min(W - cw - m, left));
+    c.style.left = left + 'px'; c.style.top = top + 'px';
+  }
+  function tutoClavier(e) {
+    if (e.key === 'Escape') { e.preventDefault(); fermerTuto(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); if (tuto.i < TUTO.length - 1) allerTuto(tuto.i + 1); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); allerTuto(tuto.i - 1); return; }
+    if (e.key === 'Tab') {       // le focus reste dans la carte
+      const f = [...tuto.carte.querySelectorAll('button:not([hidden]), [tabindex="-1"]')].filter(b => b.offsetParent !== null);
+      const prem = f[0], der = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === prem) { e.preventDefault(); der.focus(); }
+      else if (!e.shiftKey && document.activeElement === der) { e.preventDefault(); prem.focus(); }
+    }
+  }
+  function fermerTuto() {
+    if (!tuto) return;
+    const { o, retour, place } = tuto;
+    window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true);
+    tuto = null;
+    document.body.classList.remove('tuto-ouvert');
+    o.classList.remove('visible');
+    setTimeout(() => o.remove(), tutoCalme() ? 0 : 220);
+    if (store && !store.tutoVu) { store.tutoVu = true; try { ecrireStore(); } catch (err) { /* ignoré */ } }
+    const b = retour && document.contains(retour) && retour !== document.body ? retour : $('#aide-btn');
+    if (b) b.focus({ preventScroll: true });
+  }
   function init() {
     $('#preset').innerHTML = Object.keys(PRESETS).map(k => `<option value="${k}">${PRESETS[k].label}</option>`).join('');
     buildTabs();
@@ -4811,6 +4938,8 @@ if (typeof document !== 'undefined') (function () {
     window.__flush = () => { clearTimeout(tSauve); try { ecrireStore(); } catch (err) { /* ignoré */ } return true; };
     document.addEventListener('visibilitychange', () => { if (document.hidden) window.__flush(); });
     window.addEventListener('pagehide', window.__flush);
+    // première utilisation : visite guidée (pas pour un lien partagé ni à l'impression)
+    if (store && !store.tutoVu && !/[#&]s=/.test(location.hash || '')) setTimeout(() => { if (!document.body.classList.contains('mode-rapport')) ouvrirTuto(0); }, 700);
   }
   init();
 })();
