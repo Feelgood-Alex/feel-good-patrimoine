@@ -39,6 +39,7 @@
     <label class="sr" for="preset">Préréglage</label>
     <select id="preset"></select>
     <button type="button" class="btn" data-act="preset">Charger</button>
+    <button type="button" class="btn ghost" data-act="sauver" title="Enregistre tous vos profils dans un fichier daté, dans le dossier choisi (modifiable dans les Options)"><span aria-hidden="true">💾</span> Sauvegarder</button>
     <button type="button" class="btn ghost" data-act="export-json" title="Votre saisie est enregistrée automatiquement ; Exporter en crée une copie à conserver ou à transférer.">Exporter</button>
     <button type="button" class="btn ghost" data-act="import">Importer</button>
     <button type="button" class="btn ghost" data-act="export-csv">CSV</button>
@@ -48,6 +49,7 @@
     <button type="button" class="btn veille" id="veille-btn" data-act="annexes" data-cible="veille" hidden></button>
     <button type="button" class="btn ghost" id="toggle-panel" data-act="toggle-panel" aria-pressed="false">Masquer la saisie</button>
     <button type="button" class="btn ghost aide-btn" id="aide-btn" data-act="aide" aria-haspopup="dialog" title="Aide : visite guidée de l’application"><span class="aide-ico" aria-hidden="true">?</span> Aide</button>
+    <button type="button" class="btn ghost" id="options-btn" data-act="options" aria-haspopup="dialog" title="Dossier de sauvegarde, partage du foyer, aide"><span aria-hidden="true">⚙︎</span> Options</button>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
   </div>
   <div class="statut">
@@ -68,6 +70,7 @@
         <button type="button" class="btn small ghost" data-act="profil-dupliquer">Dupliquer</button>
         <button type="button" class="btn small ghost danger" data-act="profil-supprimer">Supprimer</button>
       </div>
+      <p id="pf-partage" class="pf-partage" role="status" hidden></p>
     </div>
     <div id="panel-body"></div>
   </aside>
@@ -97,7 +100,7 @@
     <li>L’application ne donne pas de conseil en investissement personnalisé.</li>
     <li>Aucune promesse de rendement ni de défiscalisation : les résultats sont des estimations établies sur vos saisies et les règles fiscales en vigueur.</li>
     <li>Elle ne remplace pas un expert-comptable, un notaire, un conseiller en gestion de patrimoine ni l’administration fiscale.</li></ul></div>
-  <p class="foot-save">💾 Votre saisie est enregistrée automatiquement sur cet ordinateur, rien n’est envoyé sur internet. Le bouton « Exporter » en garde une copie à conserver ou à transférer.</p>
+  <p class="foot-save">💾 Votre saisie est enregistrée automatiquement sur cet appareil. Rien n’est envoyé sur internet, sauf un foyer que vous choisissez de partager, chiffré de bout en bout (illisible en ligne). « Sauvegarder » en garde une copie datée dans le dossier de votre choix.</p>
   <p>Ce simulateur est pédagogique. Il ne remplace pas une étude notariale ou comptable ni l’avis de l’administration fiscale. Les résultats sont des estimations établies sur les paramètres affichés dans la <button type="button" class="linkbtn" data-act="annexes">méthode et les sources</button>.</p>
 </footer>
 <script src="app.js"></script>

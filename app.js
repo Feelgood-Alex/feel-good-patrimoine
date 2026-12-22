@@ -2032,8 +2032,46 @@ function appliquerParametres(surcharges) {
   return faits;
 }
 
+
+/* ---------- Foyer partagé : fusion de deux versions modifiées en même temps ----------
+   base = dernière version commune, local = celle de cet appareil, distant = celle reçue.
+   Chaque côté garde ses changements ; les listes à fiches (revenus, biens, comptes…) sont fusionnées fiche par fiche (id) ;
+   ajouts et suppressions des deux côtés conservés ; si les deux ont changé la même valeur, celle de cet appareil l'emporte. */
+function fusionner3(base, local, distant) {
+  const J = x => JSON.stringify(x), eg = (a, b) => J(a) === J(b), cl = x => x === undefined ? undefined : JSON.parse(J(x));
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  const fiches = x => Array.isArray(x) && x.length > 0 && x.every(e => obj(e) && e.id != null);
+  if (eg(local, distant)) return cl(local);
+  if (eg(local, base)) return cl(distant);
+  if (eg(distant, base)) return cl(local);
+  if (obj(local) && obj(distant)) {
+    const b = obj(base) ? base : {}, out = {};
+    const cles = [...new Set([...Object.keys(distant), ...Object.keys(local)])];
+    for (const k of cles) {
+      const inL = k in local, inR = k in distant, inB = k in b;
+      if (inL && inR) out[k] = fusionner3(b[k], local[k], distant[k]);
+      else if (inL) { if (!(inB && eg(local[k], b[k]))) out[k] = cl(local[k]); }      // absent à distance : supprimé là-bas si inchangé ici
+      else if (!(inB && eg(distant[k], b[k]))) out[k] = cl(distant[k]);
+    }
+    return out;
+  }
+  if ((fiches(local) || local && local.length === 0) && (fiches(distant) || distant && distant.length === 0) && Array.isArray(local) && Array.isArray(distant)) {
+    const bm = new Map((Array.isArray(base) ? base : []).filter(obj).map(e => [String(e.id), e]));
+    const lm = new Map(local.map(e => [String(e.id), e])), rm = new Map(distant.map(e => [String(e.id), e]));
+    const out = [];
+    const ordre = [...distant.map(e => String(e.id)), ...local.map(e => String(e.id)).filter(id => !rm.has(id))];
+    for (const id of ordre) {
+      const l = lm.get(id), r = rm.get(id), bb = bm.get(id);
+      if (l && r) out.push(fusionner3(bb, l, r));
+      else if (l) { if (!(bb && eg(l, bb))) out.push(cl(l)); }                 // supprimée à distance, inchangée ici : on la retire
+      else if (!(bb && eg(r, bb))) out.push(cl(r));                            // supprimée ici, inchangée à distance : on la retire
+    }
+    return out;
+  }
+  return cl(local);
+}
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { calcTransmission, partUsufruit, baremeTr, bienAchat, simulerAchat, projection, lireReleveBancaire, rapprocherComptes, lireMontantFr, pistesImmo, MOBILIER_DEFAUT, anneeSimulee, calcPlusValue, calcPlusValues, abattementsDetention, surtaxePV, anneesDetention, periodeRevenu, abregerOF, SUIVI_OF, CFG_ORIGINE, OF_API, ofIds, serieOF, comparerOF, appliquerParametres, valeurParametre, egalForme, calcPlacements, calcPersonnes, partBien, partTitulaire, repartir, nomDeclarant, PARTAGES_IR, VUES_IMMO, DETENTIONS, statutRetenu, syntheseBascule, modesImpots, infoCredit, deriveSalaire, CFG, PARAMS, simulate, impotFoyer, partsFoyer, calcIFIMontant, calcCEHR, calcActivite, biensAgg, PRESETS, etatVide, calcPatrimoine, calcBanque, calcOr, calcArt, calcEpargne, nouveauContrat, nouvelleOeuvre, nouvelOr, orPreset, OR_PRESETS, nouveauCompte, nouvelETF, nouvelActif, nouvelleDette, nouveauBien, nouveauRevenu, courbeMeuble, scenFoncier, fmtNum, eur, pct };
+  module.exports = { fusionner3, calcTransmission, partUsufruit, baremeTr, bienAchat, simulerAchat, projection, lireReleveBancaire, rapprocherComptes, lireMontantFr, pistesImmo, MOBILIER_DEFAUT, anneeSimulee, calcPlusValue, calcPlusValues, abattementsDetention, surtaxePV, anneesDetention, periodeRevenu, abregerOF, SUIVI_OF, CFG_ORIGINE, OF_API, ofIds, serieOF, comparerOF, appliquerParametres, valeurParametre, egalForme, calcPlacements, calcPersonnes, partBien, partTitulaire, repartir, nomDeclarant, PARTAGES_IR, VUES_IMMO, DETENTIONS, statutRetenu, syntheseBascule, modesImpots, infoCredit, deriveSalaire, CFG, PARAMS, simulate, impotFoyer, partsFoyer, calcIFIMontant, calcCEHR, calcActivite, biensAgg, PRESETS, etatVide, calcPatrimoine, calcBanque, calcOr, calcArt, calcEpargne, nouveauContrat, nouvelleOeuvre, nouvelOr, orPreset, OR_PRESETS, nouveauCompte, nouvelETF, nouvelActif, nouvelleDette, nouveauBien, nouveauRevenu, courbeMeuble, scenFoncier, fmtNum, eur, pct };
 }
 
 /* ==========================================================================
@@ -2990,6 +3028,8 @@ if (typeof document !== 'undefined') (function () {
     else if (act === 'goto') { const d = document.getElementById('sec-' + b.dataset.sec); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     else if (act === 'fold-all' || act === 'open-all') { $$('#panel details.sec').forEach(d => { d.open = act === 'open-all'; }); }
     else if (act === 'aide') { ouvrirTuto(0); }
+    else if (act === 'sauver') { sauvegarderMaintenant(false); }
+    else if (act === 'options') { ouvrirOptions(); }
     else if (act === 'toggle-panel') { const solo = $('.layout').classList.toggle('solo'); b.setAttribute('aria-pressed', solo); b.textContent = solo ? 'Afficher la saisie' : 'Masquer la saisie'; setTimeout(drawCharts, 60); }
     else if (act === 'add-bien') { const nb = nouveauBien('meuble_ld', { nom: 'Bien ' + (S.biens.length + 1), credit: false, creditMode: 'calcul' }); ui.openBiens[nb.id] = true; ajouter(S.biens, nb); renderList('biens'); schedule(); }
     else if (act === 'add-rs') { const nb = nouveauBien('rs', { nom: 'Résidence secondaire', credit: false, creditMode: 'calcul' }); ui.openBiens[nb.id] = true; ajouter(S.biens, nb); renderList('biens'); schedule(); }
@@ -3262,7 +3302,8 @@ if (typeof document !== 'undefined') (function () {
     clearTimeout(tSauve);
     tSauve = setTimeout(() => {
       try {
-        ecrireStore();
+        ecrireStore(); tSauve = null;
+        if (profilActif().partage) { clearTimeout(tSync); tSync = setTimeout(() => cycleSync(false), 800); }
         const d = new Date();
         statut('Profil « ' + profilActif().nom + ' » enregistré à ' + String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0') + '.');
       } catch (err) { statut('Le profil n’a pas pu être enregistré : exportez votre saisie.'); }
@@ -3284,6 +3325,7 @@ if (typeof document !== 'undefined') (function () {
     sel.innerHTML = store.profils.map(q => `<option value="${esc(q.id)}"${q.id === store.actif ? ' selected' : ''}>${esc(q.nom)}</option>`).join('');
     const nom = $('#profil-nom'); if (force || document.activeElement !== nom) nom.value = profilActif().nom;
     $('[data-act=profil-supprimer]').disabled = store.profils.length < 2;
+    majPartage();
   }
   function creerProfil(nom, etat, modes, vider) {
     if (vider !== false) ecrireStore();
@@ -4724,6 +4766,239 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- Initialisation ---------- */
 
+
+  // ── Bouton « Sauvegarder » : fichier daté avec tous les profils, dans un dossier choisi ─────────────
+  // App Mac : dossier demandé la première fois (pont sauvegarderDossier), mémorisé, modifiable dans les Options.
+  // Chrome / Edge sur ordinateur : dossier choisi (File System Access, poignée gardée dans IndexedDB).
+  // Ailleurs (iPhone, Android, Safari, Firefox) : le fichier est téléchargé.
+  ui.dossier = window.__DOSSIER_SAUVEGARDE__ || '';
+  const nomSauvegarde = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `Feel Good Patrimoine - sauvegarde ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}h${p(d.getMinutes())}.json`; };
+  function contenuSauvegarde() {
+    const q = profilActif(); if (q) { q.S = S; q.modes = ui.modes; }
+    return JSON.stringify(Object.assign({ format: 'feel-good-patrimoine-sauvegarde', date: new Date().toISOString() }, store), null, 2);
+  }
+  function idbReglages(mode, fn) {
+    return new Promise((ok, ko) => {
+      const r = indexedDB.open('fg-patrimoine', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('reglages');
+      r.onerror = () => ko(r.error);
+      r.onsuccess = () => { const tx = r.result.transaction('reglages', mode), q = fn(tx.objectStore('reglages')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => ko(tx.error); };
+    });
+  }
+  const choixDossierPossible = () => !!pont('sauvegarderDossier') || !!window.showDirectoryPicker;
+  async function sauvegarderMaintenant(changer) {
+    const nom = nomSauvegarde();
+    if (pont('sauvegarderDossier')) { pont('sauvegarderDossier').postMessage(changer ? { changer: true } : { texte: contenuSauvegarde(), nom }); return; }
+    if (window.showDirectoryPicker) {
+      try {
+        let h = changer ? null : await idbReglages('readonly', st => st.get('dossier')).catch(() => null);
+        if (h && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') h = null;
+        if (!h) { h = await window.showDirectoryPicker({ id: 'fg-sauvegardes', mode: 'readwrite', startIn: 'documents' }); await idbReglages('readwrite', st => st.put(h, 'dossier')).catch(() => {}); }
+        ui.dossier = h.name;
+        if (changer) statut('Dossier de sauvegarde : « ' + h.name + ' ».');
+        else { const f = await h.getFileHandle(nom, { create: true }), w = await f.createWritable(); await w.write(contenuSauvegarde()); await w.close(); statut('Sauvegarde enregistrée dans « ' + h.name + ' » : ' + nom); }
+      } catch (e) {
+        if (e && e.name === 'AbortError') statut('Choix du dossier annulé.');
+        else if (!changer) { telecharger(nom, contenuSauvegarde(), 'application/json'); statut('Sauvegarde téléchargée : ' + nom); }
+      }
+      majOptions(); return;
+    }
+    telecharger(nom, contenuSauvegarde(), 'application/json');
+    statut('Sauvegarde téléchargée : ' + nom + ' (dossier des téléchargements de cet appareil).');
+  }
+  window.__sauvegarderMaintenant = changer => sauvegarderMaintenant(!!changer);
+  window.__sauvegardeFaite = r => {
+    if (r.annule) statut('Choix du dossier annulé : rien n’a été enregistré.');
+    else if (r.erreur) statut('La sauvegarde n’a pas pu être écrite : ' + r.erreur);
+    else { ui.dossier = r.dossier; statut(r.fichier ? 'Sauvegarde enregistrée dans ' + r.dossier + ' : ' + r.fichier : 'Dossier de sauvegarde : ' + r.dossier); }
+    majOptions();
+  };
+
+  // ── Foyer partagé : un profil synchronisé entre plusieurs appareils et personnes ─────────────────────
+  // Base gratuite Supabase de Ma Petite Liste, table à part (outils/supabase-partage.sql : pat_lire, pat_ecrire, pat_supprimer).
+  // Chiffrement de bout en bout (AES-GCM) : la clé n'est que dans le lien d'invitation (#foyer=<id>.<clé>) ; la base ne voit que du chiffré.
+  // q.partage = { id, cle, v (version en ligne), base (dernière version commune de S, texte JSON), etat, vu }.
+  // Seul le contenu (S) est synchronisé : chaque appareil garde son propre nom de profil (le nom n'est envoyé que pour l'invitation).
+  const SYNC = { url: 'https://rplnndfzbauoegbjmmtd.supabase.co', cle: 'sb_publishable_3hw-WBpIFsV0Iy7tUj2Lqg_lYYwOPpE' };
+  const ADRESSE_WEB = 'https://feelgood-alex.github.io/feel-good-patrimoine/';
+  function rpc(fn, args) {
+    return fetch(SYNC.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SYNC.cle, Authorization: 'Bearer ' + SYNC.cle }, body: JSON.stringify(args) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function b64u(buf) { const o = new Uint8Array(buf); let t = ''; for (let i = 0; i < o.length; i += 8192) t += String.fromCharCode.apply(null, o.subarray(i, i + 8192)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function deb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); const t = atob(s), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); return o; }
+  const cleAES = cle => crypto.subtle.importKey('raw', deb64u(cle), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function chiffrer(cle, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cleAES(cle), new TextEncoder().encode(JSON.stringify(obj))); return b64u(iv) + '.' + b64u(c); }
+  async function dechiffrer(cle, txt) { const [iv, c] = String(txt).split('.'); const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64u(iv) }, await cleAES(cle), deb64u(c)); return JSON.parse(new TextDecoder().decode(p)); }
+  const hexAlea = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const lienFoyer = P => ADRESSE_WEB + '#foyer=' + P.id + '.' + P.cle;
+  const contenuPartage = q => ({ nom: q.nom, S: q.id === store.actif ? S : q.S });
+  const partageDispo = () => !!(window.crypto && crypto.subtle && window.fetch);
+  let syncEnVol = false, tSync = null;
+  const enSaisie = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#panel, #profils, .modale') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
+  function appliquerFoyer(q, etat) {
+    if (q.id !== store.actif) { q.S = etat; return; }
+    const pan = $('#panel'), y = pan ? pan.scrollTop : 0, wy = window.scrollY;
+    chargerEtat(etat); renderProfils(true);
+    if (pan) pan.scrollTop = y; window.scrollTo(0, wy);
+  }
+  async function syncFoyer(q) {
+    const P = q.partage; if (!P || !P.cle) return;
+    const r = await rpc('pat_lire', { p_id: P.id });
+    if (!r) {      // supprimé en ligne par une autre personne : le profil reste sur cet appareil
+      if (P.v > 0) { delete q.partage; statut('Le partage de « ' + q.nom + ' » a été arrêté : le profil reste sur cet appareil.'); ecrireStore(); }
+      return;
+    }
+    if (r.v > P.v) {
+      const recu = (await dechiffrer(P.cle, r.data)).S, base = JSON.parse(P.base || 'null'), ici = contenuPartage(q).S;
+      const fus = JSON.stringify(ici) === P.base ? recu : fusionner3(base, ici, recu);
+      appliquerFoyer(q, fus); P.v = r.v; P.base = JSON.stringify(recu);
+    }
+    const ici = contenuPartage(q), txt = JSON.stringify(ici.S);
+    if (txt !== P.base) {
+      const w = await rpc('pat_ecrire', { p_id: P.id, p_v: P.v, p_data: await chiffrer(P.cle, ici) });
+      if (w && w.ok) { P.v = w.v; P.base = txt; } else { P.etat = 'envoi'; return; }     // quelqu'un a modifié entre-temps : fusion au tour suivant
+    }
+    P.etat = 'ok'; P.vu = Date.now();
+  }
+  async function cycleSync(force) {
+    clearTimeout(tSync);
+    const partages = store ? store.profils.filter(q => q.partage) : [];
+    if (partages.length && !syncEnVol && (force || !document.hidden) && !enSaisie() && !tSauve) {
+      syncEnVol = true; let change = false;
+      for (const q of partages) {
+        const avant = JSON.stringify(q.partage);
+        try { await syncFoyer(q); } catch (e) { if (q.partage) q.partage.etat = navigator.onLine === false ? 'horsligne' : 'erreur'; }
+        if (JSON.stringify(q.partage) !== avant) change = true;
+      }
+      syncEnVol = false;
+      if (change) { try { ecrireStore(); } catch (e) { /* ignoré */ } }
+      majPartage();
+    }
+    tSync = setTimeout(() => cycleSync(false), partages.length ? 5000 : 30000);
+  }
+  async function partagerProfil() {
+    if (!partageDispo()) { statut('Le partage n’est pas disponible sur cet appareil.'); return; }
+    const q = profilActif(); q.S = S;
+    const P = { id: hexAlea(16), cle: b64u(crypto.getRandomValues(new Uint8Array(32))), v: 0, base: '' };
+    try {
+      const ici = contenuPartage(q), w = await rpc('pat_ecrire', { p_id: P.id, p_v: 0, p_data: await chiffrer(P.cle, ici) });
+      if (!w || !w.ok) throw new Error('refus');
+      P.v = w.v; P.base = JSON.stringify(ici.S); P.etat = 'ok'; P.vu = Date.now();
+      q.partage = P; ecrireStore(); majOptions(); majPartage();
+      statut('Profil « ' + q.nom + ' » partagé : envoyez le lien aux personnes de confiance.');
+    } catch (e) { statut('Partage impossible pour l’instant (connexion internet ?). Réessayez dans un moment.'); }
+  }
+  async function rejoindreFoyer(texte) {
+    const m = /foyer=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(String(texte || ''));
+    if (!m) { statut('Lien d’invitation non reconnu : copiez le lien complet reçu (il contient « #foyer= »).'); return false; }
+    const deja = store.profils.find(q => q.partage && q.partage.id === m[1]);
+    if (deja) { changerProfil(deja.id); statut('Ce foyer partagé est déjà sur cet appareil : profil « ' + deja.nom + ' ».'); return true; }
+    try {
+      const r = await rpc('pat_lire', { p_id: m[1] });
+      if (!r) { statut('Ce foyer partagé n’existe plus (le partage a été arrêté).'); return false; }
+      const recu = await dechiffrer(m[2], r.data);
+      creerProfil(nomLibre(recu.nom || 'Foyer partagé'), recu.S, {});
+      const q = profilActif(); q.partage = { id: m[1], cle: m[2], v: r.v, base: JSON.stringify(recu.S), etat: 'ok', vu: Date.now() };
+      ecrireStore(); renderProfils(true); majOptions(); majPartage();
+      statut('Foyer « ' + q.nom + ' » rejoint : il restera synchronisé avec les autres appareils.');
+      return true;
+    } catch (e) { statut('Impossible de rejoindre ce foyer : lien incomplet ou connexion internet absente.'); return false; }
+  }
+  function detacherProfil() {
+    const q = profilActif(); if (!q.partage) return;
+    delete q.partage; ecrireStore(); majOptions(); majPartage();
+    statut('Ce profil n’est plus synchronisé sur cet appareil ; il reste ici tel quel. Les autres appareils continuent sans lui.');
+  }
+  async function supprimerEnLigne() {
+    const q = profilActif(), P = q.partage; if (!P) return;
+    let ok = true; try { ok = confirm('Arrêter le partage pour tout le monde ? La copie chiffrée en ligne est supprimée ; chaque appareil garde le profil tel qu’il est, sans synchronisation.'); } catch (e) { ok = true; }
+    if (!ok) return;
+    try { await rpc('pat_supprimer', { p_id: P.id }); delete q.partage; ecrireStore(); majOptions(); majPartage(); statut('Partage arrêté : la copie en ligne est supprimée, le profil reste sur cet appareil.'); }
+    catch (e) { statut('Impossible de joindre la base en ligne : réessayez quand la connexion revient.'); }
+  }
+  function majPartage() {
+    const el = $('#pf-partage'); if (!el || !store) return;
+    const P = profilActif().partage;
+    if (!P) { el.hidden = true; return; }
+    const h = P.vu ? new Date(P.vu) : null, hm = h ? String(h.getHours()).padStart(2, '0') + ' h ' + String(h.getMinutes()).padStart(2, '0') : '';
+    const txt = P.etat === 'horsligne' ? 'hors ligne : vos changements partiront au retour du réseau' : P.etat === 'erreur' ? 'synchronisation en attente' : P.etat === 'envoi' ? 'synchronisation en cours…' : (hm ? 'synchronisé à ' + hm : 'synchronisé');
+    el.hidden = false; el.className = 'pf-partage ' + (P.etat || 'ok');
+    el.innerHTML = '<span aria-hidden="true">🔗</span> Foyer partagé · ' + esc(txt) + ' <button type="button" class="linkbtn" data-act="options">Gérer</button>';
+  }
+
+  // ── Fenêtre « Options » : dossier de sauvegarde, partage du foyer, aide ──────────────────────────────
+  let modale = null;
+  function contenuOptions() {
+    const q = profilActif(), P = q.partage;
+    const dossier = pont('sauvegarderDossier') ? (ui.dossier ? esc(ui.dossier) : 'pas encore choisi : il vous sera demandé à la première sauvegarde') : (ui.dossier ? '« ' + esc(ui.dossier) + ' »' : 'pas encore choisi : il vous sera demandé à la première sauvegarde');
+    const sauv = choixDossierPossible()
+      ? `<p class="op-ligne">Dossier : <strong>${dossier}</strong></p><div class="op-btns"><button type="button" class="btn ghost" data-opt="dossier">Changer de dossier</button><button type="button" class="btn" data-opt="sauver">Sauvegarder maintenant</button></div>`
+      : `<p>Sur cet appareil, la sauvegarde est <strong>téléchargée</strong> (Téléchargements, ou app Fichiers sur iPhone).</p><div class="op-btns"><button type="button" class="btn" data-opt="sauver">Sauvegarder maintenant</button></div>`;
+    const part = !partageDispo() ? '<p>Le partage n’est pas disponible sur cet appareil.</p>' : P
+      ? `<p>Ce profil est partagé. Toute personne qui a ce lien <strong>voit et modifie</strong> ce foyer : envoyez-le seulement aux personnes de confiance.</p>
+         <div class="op-lien"><input type="text" readonly id="op-lien" value="${esc(lienFoyer(P))}" aria-label="Lien d’invitation"><button type="button" class="btn" data-opt="copier">Copier le lien</button>${navigator.share ? '<button type="button" class="btn ghost" data-opt="envoyer">Envoyer…</button>' : ''}</div>
+         <p class="op-note">Sur l’autre appareil : ouvrir le lien (téléphone, PC) ou le coller ci-dessous dans « Rejoindre » (app Mac).</p>
+         <div class="op-btns"><button type="button" class="btn ghost" data-opt="detacher">Ne plus synchroniser sur cet appareil</button><button type="button" class="btn ghost danger" data-opt="supprimer">Arrêter le partage pour tout le monde</button></div>`
+      : `<p>Partagez le profil « <strong>${esc(q.nom)}</strong> » avec une autre personne ou un autre appareil (Mac, PC, téléphone) : chaque modification arrive chez l’autre en quelques secondes, et chacun peut modifier.</p>
+         <div class="op-btns"><button type="button" class="btn" data-opt="partager">Partager ce profil</button></div>`;
+    return `<h2 id="op-titre" tabindex="-1">Options</h2>
+      <section><h3><span aria-hidden="true">💾</span> Sauvegardes</h3><p>« Sauvegarder » enregistre <strong>tous vos profils</strong> dans un fichier daté. Pour le reprendre : « Importer » (chaque profil est ajouté, rien n’est écrasé).</p>${sauv}</section>
+      <section><h3><span aria-hidden="true">🔗</span> Partager ce foyer</h3>${part}
+        <p class="op-note">🔒 Chiffré de bout en bout : vos chiffres sont brouillés sur cet appareil avant l’envoi ; la clé n’est que dans le lien. La base en ligne (gratuite, en Irlande) ne peut rien lire. Rien d’autre n’est envoyé : les profils non partagés restent sur l’appareil.</p></section>
+      <section><h3><span aria-hidden="true">📥</span> Rejoindre un foyer partagé</h3><div class="op-lien"><input type="text" id="op-rejoindre" placeholder="Collez ici le lien reçu" aria-label="Lien d’invitation reçu"><button type="button" class="btn" data-opt="rejoindre">Rejoindre</button></div></section>
+      <section><h3><span aria-hidden="true">❓</span> Aide</h3><div class="op-btns"><button type="button" class="btn ghost" data-opt="tuto">Revoir la visite guidée</button></div></section>`;
+  }
+  function ouvrirOptions() {
+    if (modale) { majOptions(); return; }
+    const o = document.createElement('div');
+    o.className = 'modale-fond';
+    o.innerHTML = `<div class="modale" role="dialog" aria-modal="true" aria-labelledby="op-titre"><button type="button" class="tuto-x op-x" data-opt="fermer" aria-label="Fermer les options">✕</button><div class="modale-corps"></div></div>`;
+    document.body.appendChild(o);
+    modale = { o, retour: document.activeElement };
+    o.querySelector('.modale-corps').innerHTML = contenuOptions();
+    o.addEventListener('click', e => {
+      if (e.target === o) { fermerOptions(); return; }
+      const b = e.target.closest('[data-opt]'); if (!b) return;
+      const a = b.dataset.opt;
+      if (a === 'fermer') fermerOptions();
+      else if (a === 'sauver') sauvegarderMaintenant(false);
+      else if (a === 'dossier') sauvegarderMaintenant(true);
+      else if (a === 'partager') partagerProfil();
+      else if (a === 'copier') { const i = $('#op-lien'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(() => statut('Lien copié.'), () => { try { document.execCommand('copy'); statut('Lien copié.'); } catch (err) { statut('Sélectionnez le lien et copiez-le (⌘C).'); } }); }
+      else if (a === 'envoyer') { navigator.share({ title: 'Foyer partagé · Feel Good - Immo & Patrimoine', text: 'Rejoins notre foyer dans Feel Good - Immo & Patrimoine :', url: $('#op-lien').value }).catch(() => {}); }
+      else if (a === 'detacher') detacherProfil();
+      else if (a === 'supprimer') supprimerEnLigne();
+      else if (a === 'rejoindre') rejoindreFoyer($('#op-rejoindre').value).then(ok => { if (ok) fermerOptions(); });
+      else if (a === 'tuto') { fermerOptions(); ouvrirTuto(0); }
+    });
+    o.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); fermerOptions(); return; }
+      if (e.key === 'Enter' && e.target.id === 'op-rejoindre') { e.preventDefault(); o.querySelector('[data-opt="rejoindre"]').click(); return; }
+      if (e.key === 'Tab') {
+        const f = [...o.querySelectorAll('button, input')].filter(x => x.offsetParent !== null);
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    document.body.classList.add('tuto-ouvert');
+    requestAnimationFrame(() => o.classList.add('visible'));
+    o.querySelector('#op-titre').focus({ preventScroll: true });
+  }
+  function majOptions() {
+    if (!modale) return;
+    const c = modale.o.querySelector('.modale-corps'), a = document.activeElement, opt = a && a.dataset ? a.dataset.opt : null, saisi = ($('#op-rejoindre') || {}).value || '';
+    c.innerHTML = contenuOptions();
+    $('#op-rejoindre').value = saisi;
+    const b = opt && c.querySelector('[data-opt="' + opt + '"]'); (b || c.querySelector('#op-titre')).focus({ preventScroll: true });
+  }
+  function fermerOptions() {
+    if (!modale) return;
+    const { o, retour } = modale; modale = null;
+    document.body.classList.remove('tuto-ouvert'); o.remove();
+    if (retour && document.contains(retour)) retour.focus({ preventScroll: true });
+  }
+  window.__ouvrirOptions = ouvrirOptions;
   // ── Visite guidée (aide) ────────────────────────────────────────────────
   // S'ouvre seule à la première utilisation (store.tutoVu, enregistré avec les profils), puis via le bouton « ? Aide ».
   // Accessible : fenêtre modale (role="dialog"), focus gardé dans la carte, Échap pour fermer, flèches ← → pour naviguer,
@@ -4736,7 +5011,8 @@ if (typeof document !== 'undefined') (function () {
     { cible: '#tabs', ico: '📊', t: 'Les résultats', x: 'Six onglets : Synthèse, Immobilier, Banque, Budget, Impôts, Patrimoine. Dans Immobilier : les pistes et le simulateur d’achat ; dans Patrimoine : la projection sur 10 ans et la transmission.' },
     { cible: '#preset', avec: '[data-act="preset"]', ico: '🧪', t: 'Essayer avec un exemple', x: 'Choisissez un profil fictif puis « Charger » pour découvrir l’application sans saisir vos chiffres. Il remplace le profil affiché : créez d’abord un nouveau profil pour garder le vôtre.' },
     { cible: '[data-act="pdf"]', ico: '📄', t: 'Votre rapport PDF', x: '« PDF » crée un rapport A4 : l’essentiel en quelques phrases, le détail, puis un bilan projections, possibilités et vigilances.' },
-    { cible: '[data-act="export-json"]', ico: '💾', t: 'Vos données restent chez vous', x: 'Tout est enregistré automatiquement sur cet appareil, rien n’est envoyé sur internet. « Exporter » crée un fichier de sauvegarde ; « Importer » le reprend sur un autre appareil (Mac, PC, téléphone).' },
+    { cible: '[data-act="sauver"]', avec: '[data-act="export-json"]', ico: '💾', t: 'Vos données restent chez vous', x: 'Tout est enregistré automatiquement sur cet appareil. « Sauvegarder » range une copie datée de tous vos profils dans le dossier de votre choix (choisi la première fois, modifiable dans Options). « Exporter » et « Importer » transfèrent un profil vers un autre appareil.' },
+    { cible: '#options-btn', ico: '🔗', t: 'Partager un foyer', x: 'Dans « Options » : « Partager ce profil » crée un lien à envoyer à une personne de confiance (ou à vous-même, sur téléphone ou PC). Chacun peut modifier, et tout reste synchronisé en quelques secondes. Les chiffres sont chiffrés sur l’appareil : en ligne, ils sont illisibles sans le lien.' },
     { cible: '#toggle-panel', ico: '↔️', t: 'Plus de place pour les résultats', x: '« Masquer la saisie » agrandit les résultats ; un second clic la fait revenir. Sur ordinateur, vous pouvez aussi faire glisser la séparation.' },
     { cible: '#aide-btn', ico: '🤝', t: 'Besoin d’aide ?', x: 'Le bouton « ? Aide » relance cette visite à tout moment. Bon à savoir : l’application est pédagogique, elle ne donne pas de conseil personnalisé, ne promet ni rendement ni défiscalisation et ne remplace pas un expert-comptable.' }
   ];
@@ -4915,6 +5191,13 @@ if (typeof document !== 'undefined') (function () {
         try {
           const obj = JSON.parse(rd.result);
           if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('format');
+          if (Array.isArray(obj.profils)) {      // sauvegarde complète (bouton « Sauvegarder ») : chaque profil ajouté, rien n'est écrasé
+            const liste = obj.profils.filter(q => q && q.S && typeof q.S === 'object');
+            if (!liste.length) throw new Error('vide');
+            liste.forEach(q => creerProfil(nomLibre((q.nom || 'Profil') + ' (sauvegarde)'), q.S, q.modes || {}));
+            statut(liste.length + ' profil' + (liste.length > 1 ? 's ajoutés' : ' ajouté') + ' depuis la sauvegarde (vos profils actuels sont intacts).');
+            return;
+          }
           creerProfil(nomLibre(f.name.replace(/\.json$/i, '').slice(0, 60) || 'Import'), obj, {});
           statut('Simulation importée dans un nouveau profil.');
         } catch (err) { statut('Le fichier n’a pas pu être lu : format JSON attendu.'); }
@@ -4935,9 +5218,15 @@ if (typeof document !== 'undefined') (function () {
     majBandeau(); window.addEventListener('resize', majBandeau);
     if (window.ResizeObserver) { const ro = new ResizeObserver(majBandeau); ro.observe(bandeau); ro.observe(document.getElementById('tabs')); }
     // enregistrement immédiat quand la fenêtre se ferme ou se masque (aucune saisie perdue)
-    window.__flush = () => { clearTimeout(tSauve); try { ecrireStore(); } catch (err) { /* ignoré */ } return true; };
+    window.__flush = () => { clearTimeout(tSauve); tSauve = null; try { ecrireStore(); } catch (err) { /* ignoré */ } return true; };
     document.addEventListener('visibilitychange', () => { if (document.hidden) window.__flush(); });
     window.addEventListener('pagehide', window.__flush);
+    // foyer partagé : lien d'invitation ouvert (#foyer=…), puis synchronisation toutes les 5 s (et au retour sur l'app)
+    const lienRecu = () => { if (!/[#&]foyer=/.test(location.hash || '')) return; const h = location.hash; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ } rejoindreFoyer(h); };
+    lienRecu(); window.addEventListener('hashchange', lienRecu);   // lien ouvert alors que l'app était déjà ouverte
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) cycleSync(false); });
+    window.addEventListener('online', () => cycleSync(false));
+    setTimeout(() => cycleSync(false), 1500);
     // première utilisation : visite guidée (pas pour un lien partagé ni à l'impression)
     if (store && !store.tutoVu && !/[#&]s=/.test(location.hash || '')) setTimeout(() => { if (!document.body.classList.contains('mode-rapport')) ouvrirTuto(0); }, 700);
   }

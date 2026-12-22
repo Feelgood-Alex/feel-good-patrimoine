@@ -1,7 +1,7 @@
 /* Feel Good - Immo & Patrimoine sur téléphone : garde l'app sur l'appareil pour qu'elle marche sans réseau.
    VERSION est remplacée à chaque publication par outils/publier-mobile.sh : le téléphone télécharge alors
    la nouvelle version en arrière-plan et l'affiche au retour suivant dans l'app (la saisie est déjà enregistrée). */
-var VERSION = '20261219-1137-0a0968bf';
+var VERSION = '20261222-1927-eed377fc';
 var CACHE = 'fg-patrimoine-' + VERSION;
 var FICHIERS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
