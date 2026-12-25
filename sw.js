@@ -1,8 +1,9 @@
 /* Feel Good - Immo & Patrimoine sur téléphone : garde l'app sur l'appareil pour qu'elle marche sans réseau.
    VERSION est remplacée à chaque publication par outils/publier-mobile.sh : le téléphone télécharge alors
    la nouvelle version en arrière-plan et l'affiche au retour suivant dans l'app (la saisie est déjà enregistrée). */
-var VERSION = '20261222-1927-eed377fc';
+var VERSION = '20261225-1916-cc79e50e';
 var CACHE = 'fg-patrimoine-' + VERSION;
+var POLICES = 'polices-patrimoine';   // gardé d'une version à l'autre
 var FICHIERS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -27,10 +28,15 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin === location.origin) {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (r) {
-      return r || (req.mode === 'navigate' ? caches.match('index.html') : null) || fetch(req);
+      return r || (req.mode === 'navigate' ? caches.match('index.html') : null) || fetch(req).then(function (rep) {
+        // copie effacée : on la reconstitue (seulement les fichiers de l'app)
+        var lui = url.origin + url.pathname, connu = FICHIERS.some(function (f) { return new URL(f, self.location).href === lui; });
+        if (connu && rep.ok) { var copie = rep.clone(); caches.open(CACHE).then(function (c) { c.put(lui, copie); }); }
+        return rep;
+      });
     }));
   } else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
-    e.respondWith(caches.open(CACHE).then(function (c) {
+    e.respondWith(caches.open(POLICES).then(function (c) {
       return c.match(req).then(function (r) {
         var reseau = fetch(req).then(function (rep) { c.put(req, rep.clone()); return rep; }).catch(function () { return r; });
         return r || reseau;
